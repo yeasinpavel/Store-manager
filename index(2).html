@@ -1,0 +1,355 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Store Manager</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f766e"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f6f5;--c:#fff;--t:#14201d;--m:#66736f;--l:#dfe5e3;--a:#0f766e;--ao:#fff;--r:#b42318;--g:#157f3c;--w:#a15c07}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1413;--c:#171d1b;--t:#edf2f0;--m:#93a09b;--l:#28302e;--a:#2dd4bf;--ao:#04201c;--r:#f97066;--g:#4ade80;--w:#fbbf24}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;padding:env(safe-area-inset-top) 0 calc(66px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:auto;padding:14px}h2{font-size:20px;margin:4px 0 12px}h3{margin:0 0 6px;font-size:16px}
+.card{background:var(--c);border:1px solid var(--l);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mt{margin-top:8px}
+.k{background:var(--bg);border-radius:10px;padding:10px}.k small{display:block;color:var(--m);font-size:12px}.k b{font-size:18px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--l);align-items:center}.row:first-of-type{border-top:0}.row small{display:block;color:var(--m);font-size:12px}.row b{white-space:nowrap}
+button,input,select,.btn{font:inherit;color:var(--t);border:1px solid var(--l);background:var(--c);border-radius:10px;padding:10px 12px;text-decoration:none;text-align:center;display:block}
+button:focus-visible,input:focus-visible,select:focus-visible,.btn:focus-visible,.row:focus-visible,.alert:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+.p{background:var(--a);color:var(--ao);border:0;font-weight:600}
+.w{width:100%}label{display:block;font-size:13px;color:var(--m);margin:10px 0 3px}input,select{width:100%}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;font-size:11px;padding:8px 0;color:var(--m)}nav button span{display:block;font-size:19px}nav button.on{color:var(--a);font-weight:600}
+#sh{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;z-index:9}#sh.o{display:flex}.sheet{background:var(--c);width:100%;max-width:560px;margin:auto;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.neg{color:var(--r)}.pos{color:var(--g)}.wn{color:var(--w)}.tabs{display:flex;gap:6px;margin:10px 0}.tabs button{flex:1;padding:8px 4px}.tabs .on{background:var(--a);color:var(--ao);border-color:var(--a)}
+.muted{color:var(--m);font-size:13px}.alert{border-color:var(--w);cursor:pointer}
+#ts{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--t);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:12;max-width:90%;text-align:center}#ts.o{opacity:1}
+#lk{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;align-items:center;justify-content:center;padding:20px}#lk.o{display:flex}
+#dg{position:fixed;inset:0;background:#0007;z-index:30;display:none;align-items:center;justify-content:center;padding:20px}#dg.o{display:flex}#dg .card{margin:0;width:100%;max-width:340px}
+#sg{background:var(--bg);border-radius:10px;padding:0 10px;margin-top:4px}#sg:empty{display:none}.pr{margin-top:4px}
+</style></head><body><main id="v"></main><nav id="n"></nav><div id="sh"></div><div id="lk"></div><div id="dg"></div><div id="ts" role="status"></div>
+<script>
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const H=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>Math.round((parseFloat(v)||0)*100)/100;
+const money=n=>(n<0?'-':'')+'৳'+(Math.round(Math.abs(n)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+const sm=(a,f)=>Math.round(a.reduce((t,x)=>t+f(x),0)*100)/100;
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const addDays=(d,n)=>new Date(new Date(d).getTime()+n*864e5).toISOString().slice(0,10);
+const normPh=p=>{let d=String(p||'').replace(/\D/g,'');if(d.startsWith('880'))d='0'+d.slice(3);else if(/^1\d{9}$/.test(d))d='0'+d;return d};
+const COURIER_SUGGEST=['Steadfast','Pathao','RedX'],STAFF_TYPES=['Salary','Advance','Bonus','Staff expense'];
+const toast=m=>{const t=$('#ts');t.textContent=m;t.classList.add('o');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('o'),3500)};
+
+/* in-app dialogs (browser alert/confirm/prompt are blocked in some phone browsers) */
+function dialog(msg,btns,inp){const d=$('#dg');
+  d.innerHTML=`<div class="card" role="alertdialog" aria-modal="true"><p style="margin:0 0 10px;white-space:pre-line">${H(msg)}</p>${inp?`<input id="dgi" type="${inp.pw?'password':'text'}" inputmode="${inp.num?'decimal':inp.pw?'numeric':'text'}" value="${H(inp.v)}" autocomplete="off">`:''}<div class="g2 mt">${btns.map((b,i)=>`<button class="${b[2]?'p':''}" data-i="${i}">${H(b[0])}</button>`).join('')}</div></div>`;
+  d.classList.add('o');
+  d.querySelectorAll('button').forEach(el=>el.onclick=()=>{const b=btns[el.dataset.i],v=inp?$('#dgi').value:null;d.classList.remove('o');d.innerHTML='';if(b[1])b[1](v)});
+  const i=$('#dgi');if(i){i.focus();i.onkeydown=e=>{if(e.key=='Enter')d.querySelector('.p').click()}}else d.querySelector('button:last-child').focus()}
+const say=m=>dialog(m,[['OK',null,1]]);
+const ask=(m,yes,label='Yes')=>dialog(m,[['Cancel'],[label,yes,1]]);
+const askText=(m,val,cb,opt={})=>dialog(m,[['Cancel'],['OK',cb,1]],{v:val,...opt});
+
+/* ---------- data: load, validate, save ---------- */
+const blank=()=>({c:[],st:[],s:[],e:[],r:[],a:[],cl:{},b0:0,n:{c:0,s:0,i:0}});
+let D,mergedN=0;
+function clean(j){
+  const d={...blank(),...j};
+  ['c','st','s','e','r','a'].forEach(k=>{if(!Array.isArray(d[k]))d[k]=[]});
+  if(!d.cl||typeof d.cl!='object'||Array.isArray(d.cl))d.cl={};
+  d.b0=num(d.b0);d.n={c:0,s:0,i:0,...(d.n||{})};
+  d.c.forEach(c=>c.ph=normPh(c.ph));
+  const seen={};let merged=0;
+  d.c=d.c.filter(c=>{if(!c.ph)return true;const k=seen[c.ph];if(!k){seen[c.ph]=c;return true}
+    d.s.forEach(x=>{if(x.c==c.id)x.c=k.id});d.r.forEach(x=>{if(x.c==c.id)x.c=k.id});merged++;return false});
+  mergedN=merged;
+  d.s.forEach(x=>{['am','di','tot','ca','bn','bk','ng','rk','co','due','pf','ch'].forEach(f=>x[f]=num(x[f]));if(!Array.isArray(x.pay))x.pay=[['Cash',x.ca],['Bank',x.bn],['bKash',x.bk],['Condition',x.co]].filter(p=>p[1]>0).map(p=>({m:p[0],a:p[1]}))});
+  d.e.forEach(x=>x.amt=num(x.amt??x.am));d.r.forEach(x=>x.amt=num(x.amt));d.a.forEach(x=>x.amt=num(x.amt));
+  d.st.forEach(s=>{s.ab=s.ab||{};s.sl=num(s.sl)});
+  const mx=a=>a.reduce((m,x)=>Math.max(m,+x.id||0),0);
+  d.n.c=Math.max(+d.n.c||0,mx(d.c));d.n.i=Math.max(+d.n.i||0,mx(d.s),mx(d.e),mx(d.r),mx(d.a),mx(d.st));
+  return d}
+try{if(localStorage.sm&&!localStorage.smv2){localStorage.sm_premig=localStorage.sm;localStorage.smv2=1}}catch{}
+try{D=clean(localStorage.sm?JSON.parse(localStorage.sm):{})}
+catch(err){try{localStorage.sm_corrupt=localStorage.sm}catch{}D=blank();setTimeout(()=>say('Saved data could not be read. A copy was kept aside. Restore your latest backup.'),300)}
+let IX=null;
+function save(){IX=null;try{localStorage.sm=JSON.stringify(D)}catch(err){say('Could not save. Storage is full or blocked. Back up now.')}}
+
+/* settings kept outside the backup (Google, PIN, last backup time) */
+const G=()=>{try{return JSON.parse(localStorage.smg||'{}')}catch{return{}}};
+const setG=o=>{try{localStorage.smg=JSON.stringify({...G(),...o})}catch{}};
+
+let staffOpen=false;const hidSal=e=>G().spin&&!staffOpen&&['Salary','Advance','Bonus'].includes(e.t);
+const hsd=(f,es)=>G().spin&&!staffOpen?sm(es.filter(e=>e.f==f&&hidSal(e)),e=>e.amt):0;
+const METHODS=['Cash','Bank','bKash','Nagad','Rocket'],PAYM=[...METHODS,'Condition'];
+
+/* ---------- indexes (one pass, so screens stay fast) ---------- */
+function X(){if(IX)return IX;
+  const ix={s:{},e:{},r:{},cd:{},rt:{},sc:{},due:{},rs:{},last:{}},put=(m,k,v)=>(m[k]=m[k]||[]).push(v);
+  D.s.forEach(x=>{put(ix.s,x.d,x);if(x.cs=='ret')put(ix.rt,x.rd||x.d,x);if(x.c){put(ix.sc,x.c,x);ix.due[x.c]=(ix.due[x.c]||0)+x.due;if(!ix.last[x.c]||x.d>ix.last[x.c])ix.last[x.c]=x.d}if(x.cs=='recv'&&x.cd)put(ix.cd,x.cd,x)});
+  D.e.forEach(x=>put(ix.e,x.d,x));
+  D.r.forEach(x=>{put(ix.r,x.d,x);if(x.c){ix.due[x.c]=(ix.due[x.c]||0)-x.amt;ix.rs[x.c]=(ix.rs[x.c]||0)+x.amt}});
+  return IX=ix}
+const SD=d=>X().s[d]||[],RT=d=>X().rt[d]||[],ED=d=>X().e[d]||[],RD=d=>X().r[d]||[],CD=d=>X().cd[d]||[];
+const due=c=>num(X().due[c]||0),last=c=>X().last[c]||'-';
+const cname=id=>(D.c.find(c=>c.id==id)||{nm:'Walk-in'}).nm,sname=id=>(D.st.find(s=>s.id==id)||{nm:'-'}).nm;
+const cid=n=>'C-'+String(n).padStart(4,'0'),saleName=x=>x.c?cname(x.c):x.nm||'Walk-in',rcName=r=>r.c?cname(r.c):r.nm||'Walk-in';
+const ret=x=>x.cs=='ret',net=x=>x.tot-(ret(x)?x.co:0);
+const couriers=()=>{const m=new Map();[...COURIER_SUGGEST,...D.s.map(x=>x.cr),...D.c.map(c=>c.cr)].forEach(n=>{n=(n||'').trim();if(n&&!m.has(n.toLowerCase()))m.set(n.toLowerCase(),n)});return[...m.values()]};
+const pickCourier=v=>{v=(v||'').trim();return couriers().find(n=>n.toLowerCase()==v.toLowerCase())||v};
+const findCust=p=>{p=normPh(p);return p&&D.c.find(c=>c.ph==p)};
+
+/* oldest unpaid: payments are applied to the oldest sales first */
+function oldestUnpaid(c){let left=X().rs[c]||0;
+  for(const x of (X().sc[c]||[]).filter(s=>s.due>0).sort((a,b)=>a.d.localeCompare(b.d)||a.id-b.id)){if(left>=x.due)left-=x.due;else return x.d}
+  return'-'}
+
+/* ---------- cash ---------- */
+const dayCash=d=>sm(SD(d),x=>x.ca)+sm(RD(d).filter(r=>r.m=='Cash'),r=>r.amt)+sm(CD(d).filter(x=>x.cm=='Cash'),x=>x.co-x.ch)-sm(ED(d).filter(e=>e.f=='d'),e=>e.amt);
+const bfBal=()=>num(D.b0+sm(D.a,a=>a.amt)+sm(Object.keys(D.cl),dayCash)-sm(D.e.filter(e=>e.f=='b'),e=>e.amt));
+function dayStats(d){const s=SD(d),e=ED(d),by=f=>sm(e.filter(x=>x.f==f),x=>x.amt);
+  const rt=sm(RT(d),x=>x.co);return{tot:sm(s,x=>x.tot)-rt,bn:sm(s,x=>x.bn),bk:sm(s,x=>x.bk),ng:sm(s,x=>x.ng),rk:sm(s,x=>x.rk),co:sm(s,x=>x.co)-rt,du:sm(s,x=>x.due),ed:by('d'),eb:by('b'),ec:by('c'),dr:sm(RD(d),r=>r.amt),cr:sm(CD(d),x=>x.co-x.ch),dc:dayCash(d)}}
+
+/* closed days are locked until reopened */
+function guard(...ds){const d=ds.find(d=>d&&D.cl[d]);if(d){say(d+' is closed. Reopen that day to change it.');return true}return false}
+
+/* ---------- ui helpers ---------- */
+const K=(l,v,c='',o)=>`<div class="k" ${o?`role="button" tabindex="0" onclick="${o}" onkeydown="if(event.key=='Enter')this.click()" style="cursor:pointer"`:''}><small>${H(l)}</small><b class="${c}">${v}</b></div>`;
+const Row=(a,b,v,o,c='')=>`<div class="row" ${o?`role="button" tabindex="0" onclick="${o}" onkeydown="if(event.key=='Enter')this.click()" style="cursor:pointer"`:''}><span>${H(a)}<small>${H(b)}</small></span><b class="${c}">${v}</b></div>`;
+const split=x=>[['Cash',x.ca],['Bank',x.bn],['bKash',x.bk],['Nagad',x.ng],['Rocket',x.rk],[ret(x)?'Returned':'Cond.',x.co],['Due',x.due]].filter(a=>a[1]).map(a=>a[0]+' '+a[1]).join(' · ');
+const fundLabel=e=>e.f=='b'?'Paid from B/F':e.f=='c'?'Deducted by courier':'Daily cash';
+let S={tab:'home',date:today(),mon:today().slice(0,7),dt:'Sales',q:'',inact:0,cid:0,sid:0};
+const go=t=>{if(t!='staff')staffOpen=false;S.tab=t;S.cid=S.sid=0;render()};
+const closeSheet=()=>{$('#sh').classList.remove('o');render()};
+$('#sh').onclick=e=>{if(e.target.id=='sh')closeSheet()};
+
+function form(title,fields,onSave,onDelete,delMsg){
+  $('#sh').innerHTML=`<div class="sheet"><h3>${H(title)}</h3>`+fields.map(f=>{
+    if(f.raw)return f.raw;
+    if(f.h)return`<p class="muted">${H(f.h)}</p>`;
+    const lab=`<label for="f_${f.k}">${H(f.l)}</label>`;
+    if(f.o)return'<div>'+lab+`<select id="f_${f.k}">${f.o.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return`<option value="${H(v)}" ${v==f.v?'selected':''}>${H(l)}</option>`}).join('')}</select></div>`;
+    return'<div>'+lab+`<input id="f_${f.k}" type="${f.t||'text'}" ${f.t=='number'?'inputmode="decimal" min="0" step="any"':''} ${f.on?`onchange="${f.on}"`:''} ${f.dl?`list="dl_${f.k}" autocomplete="off"`:''} value="${H(f.v)}">`+(f.dl?`<datalist id="dl_${f.k}">${f.dl.map(n=>`<option value="${H(n)}">`).join('')}</datalist>`:'')+'</div>'}).join('')
+   +`<div class="g2 mt" style="margin-top:16px"><button onclick="closeSheet()">Cancel</button><button class="p" id="ok">Save</button></div>${onDelete?'<button class="w neg mt" id="dl">Delete</button>':''}</div>`;
+  $('#sh').classList.add('o');
+  $('#ok').onclick=()=>{const v={};fields.forEach(f=>{if(f.k)v[f.k]=$('#f_'+f.k).value});
+    for(const f of fields)if(f.t=='number'&&parseFloat(v[f.k])<0){say(f.l+' cannot be negative');return}
+    if(onSave(v)!==false){save();closeSheet()}};
+  if(onDelete)$('#dl').onclick=()=>ask(delMsg||'Delete this entry?',()=>{if(onDelete()!==false){save();closeSheet()}},'Delete')}
+
+/* ---------- sales ---------- */
+function fillCust(el){const c=findCust(el.value);if(c){$('#f_nm').value=c.nm;$('#f_cr').value=c.cr||''}}
+function syncCharge(x){D.e=D.e.filter(e=>!(e.ref==x.id&&e.f=='c'));
+  if(x.cs=='recv'&&x.ch>0)D.e.push({id:++D.n.i,d:x.cd,t:'Courier',sf:0,am:x.ch,amt:x.ch,n:'Courier charge · '+saleName(x),f:'c',ref:x.id})}
+function payRows(x){const P=x.pay||[],o=[];
+  for(let i=1;i<=4;i++){const q=P[i-1]||{};o.push({raw:`<div class="pr" id="pr${i}" ${i>1&&!q.a?'style="display:none"':''}><div class="g2">`},{k:'p'+i+'a',l:i==1?'Amount received':'Another amount',t:'number',v:q.a||''},{k:'p'+i+'m',l:'Received as',o:PAYM,v:q.m||'Cash'},{raw:'</div></div>'})}
+  return o}
+function addPay(){const h=[...document.querySelectorAll('.pr')].find(e=>e.style.display=='none');if(h)h.style.display='';if(![...document.querySelectorAll('.pr')].some(e=>e.style.display=='none')){const b=$('#addp');if(b)b.style.display='none'}}
+function calcDue(){const el=$('#dueinfo');if(!el||!$('#f_am'))return;const tot=num(num($('#f_am').value)-num($('#f_di').value));let got=0;for(let i=1;i<=4;i++)got+=num($('#f_p'+i+'a').value);const r=num(tot-got);el.textContent=tot>0?(r>0?'Due: '+money(r)+' (saved against the customer)':r<0?'Payments are more than the total':'Fully paid'):''}
+function suggest(){const box=$('#sg');if(!box)return;const q=$('#f_nm').value.trim().toLowerCase(),p=$('#f_ph').value.replace(/\D/g,'');
+  const L=(q.length>=2||p.length>=3)?D.c.filter(c=>(q.length>=2&&c.nm.toLowerCase().includes(q))||(p.length>=3&&c.ph.includes(p))).slice(0,5):[];
+  box.innerHTML=L.map(c=>`<div class="row" role="button" tabindex="0" onclick="pick(${c.id})" onkeydown="if(event.key=='Enter')this.click()" style="cursor:pointer"><span>${H(c.nm)}<small>${H(c.ph)||'no phone'}${c.ad?' · '+H(c.ad):''}</small></span><b class="neg">${due(c.id)>0?money(due(c.id)):''}</b></div>`).join('')}
+function pick(id){const c=D.c.find(x=>x.id==id);if(!c)return;$('#f_ph').value=c.ph;$('#f_nm').value=c.nm;if(c.cr&&!$('#f_cr').value)$('#f_cr').value=c.cr;$('#sg').innerHTML=''}
+$('#sh').addEventListener('input',e=>{if(e.target.id=='f_ph'||e.target.id=='f_nm')suggest();calcDue()});
+function sale(id,pre){const x=id?D.s.find(s=>s.id==id):{d:today(),...pre},c=x.c?D.c.find(c=>c.id==x.c):null;let dupChoice=null;
+  form(id?'Edit sale':'New sale',[{k:'d',l:'Date',t:'date',v:x.d},
+   {k:'ph',l:'Phone (blank = walk-in, must pay in full)',t:'tel',v:c?c.ph:'',on:'fillCust(this)'},
+   {k:'nm',l:'Name (type to find an existing customer)',v:c?c.nm:x.nm||''},{raw:'<div id="sg"></div>'},{k:'it',l:'Items (optional)',v:x.it||''},
+   {k:'am',l:'Amount',t:'number',v:x.am||''},{k:'di',l:'Discount',t:'number',v:x.di||''},...payRows(x),
+   {raw:'<button type="button" class="w mt" id="addp" onclick="addPay()">+ Add another payment</button><p class="muted" id="dueinfo"></p>'},
+   {k:'cr',l:'Courier (needed if a payment is Condition)',v:id?(x.cr||''):(x.cr||(c&&c.cr)||''),dl:couriers()},{k:'pf',l:'Profit (optional)',t:'number',v:x.pf||''}],v=>{
+    const am=num(v.am),di=num(v.di),tot=num(am-di),ph=normPh(v.ph),cr=pickCourier(v.cr),pay=[];
+    for(let i=1;i<=4;i++){const a=num(v['p'+i+'a']);if(a>0)pay.push({m:v['p'+i+'m'],a})}
+    const by=m=>sm(pay.filter(p=>p.m==m),p=>p.a),ca=by('Cash'),bn=by('Bank'),bk=by('bKash'),ng=by('Nagad'),rk=by('Rocket'),co=by('Condition'),rest=num(tot-sm(pay,p=>p.a));
+    if(tot<=0){say('Enter an amount');return false}
+    if(co>0&&!cr){say('Enter the courier that will collect the condition amount');return false}
+    if(rest<0){say('Payments are more than the total');return false}
+    if(!ph&&rest>0){say('Walk-in sales must be paid in full. Add a phone number to record a due.');return false}
+    if(guard(id?x.d:0,id?x.cd:0,id?x.rd:0,v.d))return false;
+    if(id&&x.c){const nc=(findCust(ph)||{}).id||0,left=num(due(x.c)-x.due+(nc==x.c?rest:0));if(left<0){say('This customer has already paid more than the due would be after this edit (short by '+money(-left)+'). Keep the due higher, or edit the payments first: Customers, open the customer, tap a payment.');return false}}
+    if(ph&&!findCust(ph)&&dupChoice==null){const nm=v.nm.trim().toLowerCase(),d=nm&&D.c.find(c=>c.nm.trim().toLowerCase()==nm);
+      if(d){dialog('A customer named "'+d.nm+'" already exists ('+(d.ph||'no phone')+'). Is this the same person?',[['Cancel'],['New customer',()=>{dupChoice=0;$('#ok').click()}],['Same person',()=>{dupChoice=d.id;$('#ok').click()},1]]);return false}}
+    let ci=0;if(dupChoice>0){const cu=D.c.find(c=>c.id==dupChoice);if(cu&&!cu.ph)cu.ph=ph;ci=dupChoice}
+    else if(ph){let cu=findCust(ph);if(!cu){cu={id:++D.n.c,ph,nm:v.nm.trim()||ph,cr};D.c.push(cu)}ci=cu.id}
+    const o={id:x.id||++D.n.i,d:v.d,c:ci,nm:ci?'':v.nm.trim(),it:v.it,am,di,tot,ca,bn,bk,ng,rk,co,pay,due:rest,cr,pf:num(v.pf),cs:co?(x.cs||'sent'):'',ch:Math.min(x.ch||0,co),cd:x.cd,cm:x.cm,rd:x.rd};
+    if(id){Object.assign(x,o);syncCharge(x)}else D.s.push(o)},
+   id?()=>{if(guard(x.d,x.cd,x.rd))return false;if(x.c&&num(due(x.c)-x.due)<0){say('This customer has paid money against this sale. Edit or delete those payments first (Customers, open the customer, tap a payment).');return false}D.s=D.s.filter(s=>s.id!=id);D.e=D.e.filter(e=>e.ref!=id)}:0,'Delete this sale? Courier charges linked to it are removed too.');
+  const pr=[...document.querySelectorAll('.pr')];if(!pr.some(e=>e.style.display=='none'))$('#addp').style.display='none';calcDue()}
+
+/* ---------- expenses ---------- */
+function exp(id,pre){const x=id?D.e.find(e=>e.id==id):{d:today(),...pre};
+  if(x.f=='c'){sale(x.ref);return}
+  form(id?'Edit expense':'Add expense',[{k:'d',l:'Date',t:'date',v:x.d},
+   {k:'t',l:'Type',o:['Rent','Bill','Salary','Advance','Bonus','Staff expense','Courier','Other'],v:x.t},
+   {k:'sf',l:'Staff (for staff items)',o:[['','-'],...D.st.map(s=>[s.id,s.nm])],v:x.sf||''},
+   {k:'am',l:'Amount',t:'number',v:x.amt||''},{k:'n',l:'Note',v:x.n||''},
+   {k:'f',l:'Paid from',o:[['d','Daily cash'],['b','B/F']],v:x.f=='b'?'b':'d'}],v=>{
+    const amt=num(v.am),sf=STAFF_TYPES.includes(v.t)?+v.sf||0:0;
+    if(amt<=0){say('Enter an amount');return false}
+    if(STAFF_TYPES.includes(v.t)&&!sf){say('Choose the staff member');return false}
+    if(guard(id?x.d:0,v.d))return false;
+    const o={id:x.id||++D.n.i,d:v.d,t:v.t,sf,amt,n:v.n,f:v.f,ref:x.ref,rt:x.rt};id?Object.assign(x,o):D.e.push(o)},
+   id?()=>{if(guard(x.d))return false;D.e=D.e.filter(e=>e.id!=id)}:0)}
+
+/* ---------- dues and conditions ---------- */
+function rcv(c){form('Receive due · '+cname(c)+' · left '+money(due(c)),[{k:'am',l:'Amount received',t:'number',v:due(c)},{k:'m',l:'Received as',o:METHODS},{k:'d',l:'Date',t:'date',v:today()}],v=>{
+  const amt=num(v.am);if(amt<=0)return false;if(guard(v.d))return false;
+  if(amt>due(c)){say('That is more than the due left ('+money(due(c))+').');return false}
+  D.r.push({id:++D.n.i,d:v.d,c,amt,m:v.m})})}
+function rcvEdit(id){const r=D.r.find(x=>x.id==id);
+  form('Edit payment · '+rcName(r),[{k:'d',l:'Date',t:'date',v:r.d},{k:'am',l:'Amount received',t:'number',v:r.amt},{k:'m',l:'Received as',o:METHODS,v:r.m}],v=>{
+    const amt=num(v.am);if(amt<=0){say('Enter an amount');return false}if(guard(r.d,v.d))return false;
+    if(r.c&&amt>num(due(r.c)+r.amt)){say('That is more than the due left ('+money(due(r.c)+r.amt)+').');return false}
+    r.d=v.d;r.amt=amt;r.m=v.m},()=>{if(guard(r.d))return false;D.r=D.r.filter(x=>x.id!=id)},'Delete this payment? The customer due goes back up.')}
+function crv(id){const x=D.s.find(s=>s.id==id);
+  form('Condition received · '+money(x.co),[{k:'ch',l:'Courier charge (deducted by courier, saved as an expense)',t:'number'},{k:'m',l:'Received as',o:METHODS},{k:'d',l:'Date',t:'date',v:today()}],v=>{
+    const ch=num(v.ch);if(ch>x.co){say('Courier charge is more than the condition amount');return false}
+    if(guard(v.d))return false;x.cs='recv';x.ch=ch;x.cm=v.m;x.cd=v.d;syncCharge(x)})}
+function crt(id){const x=D.s.find(s=>s.id==id);
+  form('Condition returned · '+money(x.co),[{h:'The condition amount is taken out of sales and from the courier pending list.'},{k:'d',l:'Return date',t:'date',v:today()},{k:'rc',l:'Return charge you paid (optional)',t:'number'},{k:'f',l:'Return charge paid from',o:[['d','Daily cash'],['b','B/F']]}],v=>{
+    const rc=num(v.rc);if(guard(v.d))return false;
+    x.cs='ret';x.rd=v.d;
+    if(rc>0)D.e.push({id:++D.n.i,d:v.d,t:'Courier',sf:0,amt:rc,n:'Return charge · '+saleName(x),f:v.f,ref:id,rt:1})})}
+
+/* ---------- customers and staff ---------- */
+function cust(id){const x=id?D.c.find(c=>c.id==id):{};
+  form(id?'Edit customer':'Add customer',[{k:'nm',l:'Name',v:x.nm||''},{k:'ph',l:'Phone',t:'tel',v:x.ph||''},{k:'cr',l:'Usual courier (optional)',v:x.cr||'',dl:couriers()},{k:'ad',l:'Address (optional)',v:x.ad||''},{k:'n',l:'Note',v:x.n||''}],v=>{
+    const ph=normPh(v.ph),d=ph&&D.c.find(c=>c.ph==ph&&c.id!=id);
+    if(d){say('Already exists: '+d.nm+' ('+cid(d.id)+')');return false}
+    if(!v.nm.trim()){say('Enter a name');return false}
+    const o={nm:v.nm.trim(),ph,cr:pickCourier(v.cr),ad:v.ad.trim(),n:v.n};id?Object.assign(x,o):D.c.push({id:++D.n.c,...o})},
+   id?()=>{if(due(id)>0||(X().sc[id]||[]).some(s=>s.cs=='sent')){say('This customer still has a due or a pending condition. Clear it first.');return false}
+     D.s.forEach(s=>{if(s.c==id){s.c=0;s.nm=x.nm}});D.r.forEach(r=>{if(r.c==id){r.c=0;r.nm=x.nm}});D.c=D.c.filter(c=>c.id!=id);S.cid=0}:0,
+   'Delete '+(x.nm||'this customer')+'? Past sales stay in your records as walk-in sales.')}
+function stf(id){const x=id?D.st.find(s=>s.id==id):{};
+  form(id?'Edit staff':'Add staff',[{k:'nm',l:'Name',v:x.nm||''},{k:'rl',l:'Role',v:x.rl||''},{k:'ph',l:'Phone',t:'tel',v:x.ph||''},{k:'sl',l:'Monthly salary',t:'number',v:x.sl||''}],v=>{
+    if(!v.nm.trim()){say('Enter a name');return false}
+    const o={nm:v.nm.trim(),rl:v.rl,ph:v.ph,sl:num(v.sl)};id?Object.assign(x,o):D.st.push({id:++D.n.i,ab:{},...o})},
+   id?()=>{D.e.forEach(e=>{if(e.sf==id){e.sf=0;e.n=x.nm+(e.n?' · '+e.n:'')}});D.st=D.st.filter(s=>s.id!=id);S.sid=0}:0,
+   'Delete '+(x.nm||'this staff member')+'? Past payments stay in your expenses with their name in the note.')}
+function absent(id){const s=D.st.find(x=>x.id==id);
+  askText('Absent days in '+S.mon+' (half day = 0.5)',(s.ab||{})[S.mon]||0,n=>{const v=num(n);if(v<0||v>31){say('Enter a number from 0 to 31');return}(s.ab=s.ab||{})[S.mon]=v;save();render()},{num:1})}
+
+function closeDay(d){
+  if(D.cl[d])ask('Reopen '+d+'?',()=>{delete D.cl[d];save();render()},'Reopen');
+  else ask('Close '+d+'? Daily cash left '+money(dayCash(d))+' is added to B/F. The day is locked until you reopen it.',()=>{D.cl[d]=1;save();render()},'Close day')}
+
+/* ---------- share as image ---------- */
+async function shot(title,sub,rows){const W=720,Hh=130+rows.length*54,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const x=cv.getContext('2d'),F='sans-serif';
+  x.fillStyle='#fff';x.fillRect(0,0,W,Hh);x.fillStyle='#0f766e';x.fillRect(0,0,W,86);x.fillStyle='#fff';x.font='bold 34px '+F;x.textAlign='left';x.fillText(title,30,56);x.font='22px '+F;x.textAlign='right';x.fillText(sub,W-30,56);let y=134;
+  rows.forEach(r=>{if(r[2]=='h'){y+=6;x.textAlign='left';x.fillStyle='#66736f';x.font='bold 22px '+F;x.fillText(r[0],30,y);y+=40}
+    else{let sz=28;const f=()=>(r[2]=='b'?'bold ':'')+sz+'px '+F;x.font=f();while(sz>16&&x.measureText(r[0]+'    '+r[1]).width>W-60){sz-=2;x.font=f()}
+      x.fillStyle='#14201d';x.textAlign='left';x.fillText(r[0],30,y);x.textAlign='right';x.fillText(r[1],W-30,y);y+=54}});
+  cv.toBlob(async b=>{const f=new File([b],title.replace(/\W+/g,'-')+'.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]}).catch(()=>{});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click()}})}
+const commonRows=a=>[['Total sale',money(a.tot),'b'],['Bank',money(a.bn)],['bKash',money(a.bk)],...(a.ng?[['Nagad',money(a.ng)]]:[]),...(a.rk?[['Rocket',money(a.rk)]]:[]),['Condition',money(a.co)],['Due',money(a.du)],['Expenses','','h'],['From daily cash',money(a.ed)],['From B/F',money(a.eb)],['Courier charges (deducted)',money(a.ec)],['Total expenses',money(a.ed+a.eb+a.ec),'b'],['Received','','h'],['Due received',money(a.dr)],['Condition received (after charge)',money(a.cr)]];
+const shareDay=d=>shot('Daily report',d,commonRows(dayStats(d)));
+function monthStats(m){const s=D.s.filter(x=>x.d.slice(0,7)==m),e=D.e.filter(x=>x.d.slice(0,7)==m),r=D.r.filter(x=>x.d.slice(0,7)==m),by=f=>sm(e.filter(x=>x.f==f),x=>x.amt);
+  const rt0=sm(D.s.filter(x=>ret(x)&&(x.rd||x.d).slice(0,7)==m),x=>x.co);return{tot:sm(s,x=>x.tot)-rt0,ca:sm(s,x=>x.ca),bn:sm(s,x=>x.bn),bk:sm(s,x=>x.bk),ng:sm(s,x=>x.ng),rk:sm(s,x=>x.rk),co:sm(s,x=>x.co)-rt0,du:sm(s,x=>x.due),pf:sm(s,x=>x.pf),ed:by('d'),eb:by('b'),ec:by('c'),dr:sm(r,x=>x.amt),
+   cr:sm(D.s.filter(x=>x.cs=='recv'&&(x.cd||'').slice(0,7)==m),x=>x.co-x.ch),rt:sm(D.s.filter(x=>ret(x)&&(x.rd||x.d).slice(0,7)==m),x=>x.co)}}
+const shareMonth=m=>{const a=monthStats(m),Rw=commonRows(a),i=Rw.findIndex(r=>r[2]=='h');shot('Monthly report',m,[...Rw.slice(0,i),['Profit',money(a.pf)],...Rw.slice(i),['Returned conditions',money(a.rt)]])};
+
+/* ---------- backup and restore (manual) ---------- */
+function applyBackup(text){let j;try{j=JSON.parse(text);if(!Array.isArray(j.s)||!Array.isArray(j.c))throw 0}catch{say('Not a valid backup file');return}
+  ask('Replace all current data with this backup? A safety copy of your current data is kept so you can undo.',()=>{try{localStorage.sm_prev=JSON.stringify(D)}catch{say('Not enough storage for a safety copy. Back up your current data first, then restore.');return}D=clean(j);save();render();if(mergedN)toast('Merged '+mergedN+' duplicate customer(s)')},'Replace')}
+function undoRestore(){ask('Go back to the data you had before the last restore?',()=>{try{D=clean(JSON.parse(localStorage.sm_prev));save();localStorage.removeItem('sm_prev');render();toast('Previous data restored')}catch{say('Could not undo. The safety copy is missing or unreadable.')}},'Undo')}
+function backup(){const f=new File([JSON.stringify(D)],'store-backup-'+today()+'.json',{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).then(()=>{setG({lb:Date.now()});render()}).catch(()=>{});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setG({lb:Date.now()});render()}}
+function restoreFile(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>applyBackup(r.result);r.readAsText(f);el.value=''}
+
+
+/* ---------- PIN lock (screen lock only, data is not encrypted) ---------- */
+const hashPin=async p=>{try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sm:'+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch{return'x'+[...p].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)}};
+const PINWARN='If you forget a PIN, the only way back in is clearing this site data in the browser, and that erases everything. Only your backup can bring it back.';
+const verify=(hash,msg,ok)=>askText(msg,'',async p=>{if(await hashPin(p)==hash)ok();else say('Wrong PIN')},{pw:1});
+const newPin=(label,cb)=>askText(label+' (4 or more digits)','',p=>{if(!/^\d{4,}$/.test(p)){say('Use 4 or more digits');return}askText('Enter it again to confirm','',q=>{if(q!=p){say('The two PINs do not match');return}hashPin(p).then(cb)},{pw:1})},{pw:1});
+function needBackup(go){const lb=G().lb;
+  if(!lb||Date.now()-lb>864e5)dialog('Back up first. '+PINWARN,[['Cancel'],['Back up now',()=>{backup();toast('After the backup, tap again')},1]]);
+  else ask(PINWARN+'\nYour last backup: '+new Date(lb).toLocaleString(),go,'I have a backup, continue')}
+const setPin=()=>needBackup(()=>newPin('New app PIN',h=>{if(h==G().spin){say('Use a different PIN from the staff PIN');return}setG({pin:h});toast('PIN set');render()}));
+const changePin=()=>verify(G().pin,'Enter your current PIN',()=>newPin('New app PIN',h=>{if(h==G().spin){say('Use a different PIN from the staff PIN');return}setG({pin:h});toast('PIN changed');render()}));
+const clearPin=()=>verify(G().pin,'Enter your current PIN to remove it',()=>{setG({pin:''});toast('PIN removed');render()});
+const setSPin=()=>needBackup(()=>newPin('New staff PIN',h=>{if(h==G().pin){say('Use a different PIN from the app PIN');return}setG({spin:h});staffOpen=false;toast('Staff PIN set');render()}));
+const changeSPin=()=>verify(G().spin,'Enter the current staff PIN',()=>newPin('New staff PIN',h=>{if(h==G().pin){say('Use a different PIN from the app PIN');return}setG({spin:h});toast('Staff PIN changed');render()}));
+const clearSPin=()=>verify(G().spin,'Enter the staff PIN to remove it',()=>{setG({spin:''});staffOpen=true;toast('Staff PIN removed');render()});
+const staffLockHTML=()=>`<h2>Staff</h2><div class="card"><h3>Staff section is locked</h3><label for="spi">Staff PIN</label><input id="spi" type="password" inputmode="numeric" autocomplete="off" onkeydown="if(event.key=='Enter')unlockStaff()"><button class="p w mt" onclick="unlockStaff()">Unlock</button></div>`;
+async function unlockStaff(){if(await hashPin($('#spi').value)==G().spin){staffOpen=true;render()}else{toast('Wrong staff PIN');$('#spi').value=''}}
+function lock(){const l=$('#lk');l.innerHTML='<div class="card" style="width:100%;max-width:320px"><h3>Store Manager</h3><label for="pin">Enter PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="p w mt" id="unl">Unlock</button><p class="muted mt">Forgot your PIN? Clearing this site data in the browser unlocks the app but erases everything. Restore your backup afterwards.</p></div>';l.classList.add('o');
+  const tryUnlock=async()=>{if(await hashPin($('#pin').value)==G().pin){l.classList.remove('o');l.innerHTML=''}else{toast('Wrong PIN');$('#pin').value=''}};
+  $('#unl').onclick=tryUnlock;$('#pin').onkeydown=e=>{if(e.key=='Enter')tryUnlock()};setTimeout(()=>$('#pin').focus(),50)}
+let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();if(G().spin){staffOpen=false;if(S.tab=='staff')render()}}else if(G().pin&&hiddenAt&&Date.now()-hiddenAt>6e4)lock()});
+
+/* ---------- tap-for-details sheets ---------- */
+function info(t,b){$('#sh').innerHTML=`<div class="sheet"><h3>${H(t)}</h3>${b}<button class="w mt" onclick="closeSheet()">Close</button></div>`;$('#sh').classList.add('o')}
+const mrow=(l,v,c)=>v?Row(l,'',money(v),'',c||''):'',sec=(h,r)=>r?`<p class="muted" style="margin:14px 0 0">${H(h)}</p>${r}`:'';
+const openCust=id=>{S.cid=id;S.tab='cust';closeSheet()};
+const expRow=e=>hidSal(e)?Row('Staff payment','Locked','••••'):Row(e.t+(e.sf?' · '+sname(e.sf):''),fundLabel(e)+(e.n?' · '+e.n:''),money(e.amt),`exp(${e.id})`,'neg');
+const DIG=[['Bank','bn'],['bKash','bk'],['Nagad','ng'],['Rocket','rk']];
+function detail(k,d){d=d||today();const a=dayStats(d),s=SD(d),rtn=RT(d),by=f=>sm(s,x=>x[f]),sl=x=>Row(saleName(x)+(x.it?' · '+x.it:''),split(x),money(x.tot),`sale(${x.id})`),
+  rr=rtn.map(x=>Row('Return · '+saleName(x),'Condition returned',money(-x.co),`sale(${x.id})`,'neg')).join('');let t,b;
+  if(k=='tot'){t='Total sales · '+d;b=[['Cash','ca'],['Bank','bn'],['bKash','bk'],['Nagad','ng'],['Rocket','rk'],['Condition','co'],['Due','due']].map(p=>mrow(p[0],by(p[1]))).join('')+(rtn.length?mrow('Returned conditions',-sm(rtn,x=>x.co),'neg'):'')+Row('Total sales','',money(a.tot))+sec('Sales',s.map(sl).join('')+rr)}
+  else if(k=='cash'){const ps=s.filter(x=>x.ca>0),dr=RD(d).filter(r=>r.m=='Cash'),cr=CD(d).filter(x=>x.cm=='Cash'),ex=ED(d).filter(e=>e.f=='d');t='Daily cash · '+d;
+    b=mrow('Cash sales',sm(ps,x=>x.ca))+mrow('Dues received in cash',sm(dr,r=>r.amt),'pos')+mrow('Conditions received in cash (after charge)',sm(cr,x=>x.co-x.ch),'pos')+mrow('Daily expenses paid',-sm(ex.filter(e=>!hidSal(e)),e=>e.amt),'neg')+(hsd('d',ED(d))?Row('Staff payments (locked)','','••••'):'')+Row('Daily cash','',money(a.dc))
+     +sec('Cash sales',ps.map(x=>Row(saleName(x),x.it||'',money(x.ca),`sale(${x.id})`)).join(''))+sec('Dues received in cash',dr.map(r=>Row(rcName(r),'due payment',money(r.amt),`rcvEdit(${r.id})`)).join(''))
+     +sec('Conditions received in cash',cr.map(x=>Row(saleName(x),'after charge '+money(x.ch),money(x.co-x.ch),`sale(${x.id})`)).join(''))+sec('Daily expenses',ex.map(expRow).join(''))}
+  else if(k=='bank'){t='Bank and mobile pay · '+d;let sales=0,extra=0;
+    const rows=DIG.map(([m,f])=>{const a1=by(f),a2=sm(RD(d).filter(r=>r.m==m),r=>r.amt),a3=sm(CD(d).filter(x=>x.cm==m),x=>x.co-x.ch);sales+=a1;extra+=a2+a3;
+      const parts=[a1&&'sales '+money(a1),a2&&'dues '+money(a2),a3&&'conditions '+money(a3)].filter(Boolean).join(' · ');return a1+a2+a3?Row(m,parts,money(a1+a2+a3)):''}).join('');
+    b=rows+Row('Sales total (shown on Home)','',money(sales))+(extra?Row('Dues and conditions also received','',money(extra),'','pos'):'')+sec('Sales paid this way',s.filter(x=>x.bn+x.bk+x.ng+x.rk>0).map(sl).join(''))}
+  else if(k=='due'){t='New due · '+d;b=s.filter(x=>x.due>0).map(x=>Row(saleName(x),(x.it||'')+' · tap to open customer',money(x.due),x.c?`openCust(${x.c})`:`sale(${x.id})`,'neg')).join('')+Row('Total','',money(a.du))}
+  else if(k=='cond'){t='Condition sent · '+d;b=s.filter(x=>x.co>0).map(x=>Row(saleName(x),(x.cr||'No courier')+' · '+({sent:'pending',recv:'received',ret:'returned'}[x.cs]||''),money(x.co),`sale(${x.id})`)).join('')+rr+Row('Total','',money(a.co))}
+  else{t='Expenses · '+d;const g=f=>ED(d).filter(e=>e.f==f);b=g('d').map(expRow).join('')+Row('Daily expenses','',money(a.ed-hsd('d',ED(d))),'','neg')+sec('Deducted by courier',g('c').map(expRow).join(''))+sec('Paid from B/F',g('b').map(expRow).join(''))}
+  info(t,b)}
+
+/* ---------- screens ---------- */
+const V={
+home(){const d=today(),a=dayStats(d),lb=G().lb,days=lb?Math.floor((Date.now()-lb)/864e5):null,warn=(D.s.length||D.e.length)&&(lb==null||days>=3);
+ return`<h2>Today</h2>${warn?`<div class="card alert" role="button" tabindex="0" onclick="go('rep')" onkeydown="if(event.key=='Enter')this.click()"><b class="wn">Back up your data</b><div class="muted">${lb==null?'No backup yet.':'Last backup was '+days+' days ago.'} Tap to open Reports.</div></div>`:''}
+<div class="card"><div class="g2">${K('Total sales',money(a.tot),'',"detail('tot')")}${K('Daily cash',money(a.dc),'',"detail('cash')")}${K('Bank + mobile pay',money(a.bn+a.bk+a.ng+a.rk),'',"detail('bank')")}${K('New due',money(a.du),'',"detail('due')")}${K('Condition sent',money(a.co),'',"detail('cond')")}${K('Expenses',money(a.ed-hsd('d',ED(d))),'neg',"detail('exp')")}</div><p class="muted" style="margin:8px 0 0">Tap a box for details.</p></div>
+<button class="p w" onclick="sale()">New sale</button><div class="g2 mt"><button onclick="exp()">Add expense</button><button onclick="go('dues')">Receive due or condition</button></div><div class="g2 mt"><button onclick="S.date='${d}';go('dates')">Browse dates</button><button onclick="closeDay('${d}')">${D.cl[d]?'Reopen today':'Close day'}</button></div>`},
+cust(){if(S.cid)return V.cp();return`<h2>Customers</h2><div class="g2"><button class="p" onclick="cust()">Add customer</button><button onclick="S.inact=!S.inact;render()" class="${S.inact?'on':''}">${S.inact?'Showing inactive 30d+':'Inactive 30d+'}</button></div><input class="mt" placeholder="Search name, phone, address, ID" aria-label="Search customers" value="${H(S.q)}" oninput="S.q=this.value;$('#lst').innerHTML=V.cl()"><div class="card mt" id="lst">${V.cl()}</div>`},
+cl(){const q=S.q.toLowerCase(),ago=addDays(today(),-30),L=D.c.filter(c=>(c.nm+c.ph+(c.ad||'')+cid(c.id)).toLowerCase().includes(q)&&(!S.inact||last(c.id)<ago)).sort((a,b)=>last(b.id).localeCompare(last(a.id)));
+ return L.length?L.map(c=>Row(c.nm,cid(c.id)+' · last order '+last(c.id),due(c.id)>0?money(due(c.id)):'',`S.cid=${c.id};render()`,'neg')).join(''):'<p class="muted">No customers yet. Add one, or enter a phone number on a sale.</p>'},
+cp(){const c=D.c.find(c=>c.id==S.cid);if(!c){S.cid=0;return V.cust()}
+ const ss=(X().sc[c.id]||[]).slice().sort((a,b)=>b.d.localeCompare(a.d)),rs=D.r.filter(r=>r.c==c.id).sort((a,b)=>b.d.localeCompare(a.d)),wa=/^01\d{9}$/.test(c.ph)?'88'+c.ph:c.ph;
+ return`<button onclick="S.cid=0;render()">‹ Customers</button><h2 style="margin-top:12px">${H(c.nm)}</h2><p class="muted">${cid(c.id)} · ${H(c.ph)||'no phone'} · Courier ${H(c.cr)||'-'}${c.n?' · '+H(c.n):''}${c.ad?'<br>'+H(c.ad):''}<br>Last ordered ${last(c.id)}</p>
+<div class="g2 mt">${c.ph?`<a class="btn" href="tel:${H(c.ph)}">Call</a><a class="btn" href="https://wa.me/${H(wa)}">WhatsApp</a>`:''}</div><div class="card mt"><div class="g2">${K('Due left',money(due(c.id)),'neg')}${K('Condition pending',money(sm(ss.filter(x=>x.cs=='sent'),x=>x.co)))}${K('Total purchased',money(sm(ss,net)))}${K('Total paid',money(sm(ss,x=>x.ca+x.bn+x.bk+x.ng+x.rk+(x.cs=='recv'?x.co:0))+sm(rs,r=>r.amt)))}</div></div>
+<div class="g2"><button class="p" onclick="rcv(${c.id})">Receive due</button><button onclick="sale(0,{c:${c.id}})">New sale</button></div><button class="w mt" onclick="cust(${c.id})">Edit or delete customer</button>
+<div class="card mt"><h3>Sales</h3>${ss.map(x=>Row(x.d+(x.it?' · '+x.it:''),(ret(x)?'RETURNED · ':'')+split(x),money(net(x)),`sale(${x.id})`)).join('')||'<p class="muted">No sales</p>'}</div><div class="card"><h3>Payments received</h3>${rs.map(r=>Row(r.d,r.m,money(r.amt),`rcvEdit(${r.id})`)).join('')||'<p class="muted">None</p>'}</div>`},
+dues(){const L=D.c.filter(c=>due(c.id)>0).sort((a,b)=>due(b.id)-due(a.id)),P=D.s.filter(x=>x.cs=='sent').sort((a,b)=>a.d.localeCompare(b.d));
+ return`<h2>Dues and conditions</h2><div class="card"><div class="g2">${K('Total due left',money(sm(L,c=>due(c.id))),'neg')}${K('Condition pending',money(sm(P,x=>x.co)))}</div></div>
+<div class="card"><h3>Due by customer</h3>${L.map(c=>Row(c.nm,cid(c.id)+' · oldest unpaid since '+oldestUnpaid(c.id),money(due(c.id)),`rcv(${c.id})`,'neg')).join('')||'<p class="muted">No dues</p>'}<p class="muted">Tap a customer to receive payment.</p></div>
+<div class="card"><h3>Conditions pending</h3>${P.map(x=>`<div class="row"><span>${H(saleName(x))}<small>${H(x.cr||'No courier')} · sent ${x.d}</small></span><span><b>${money(x.co)}</b><span class="g2 mt"><button onclick="crv(${x.id})">Received</button><button onclick="crt(${x.id})">Returned</button></span></span></div>`).join('')||'<p class="muted">No pending conditions</p>'}</div>`},
+dates(){const d=S.date,a=dayStats(d),t=S.dt,tabs=['Sales','Expenses','Received'];let L='';
+ if(t=='Sales')L=SD(d).map(x=>Row(saleName(x)+(x.it?' · '+x.it:''),(ret(x)?'RETURNED · ':'')+split(x),money(x.tot),`sale(${x.id})`)).join('')+RT(d).map(x=>Row('Return · '+saleName(x),'Condition returned',money(-x.co),`sale(${x.id})`,'neg')).join('')+(a.tot||RT(d).length?Row('Total sales','',money(a.tot)):'');
+ if(t=='Expenses')L=ED(d).map(expRow).join('');
+ if(t=='Received')L=RD(d).map(r=>Row(rcName(r)+' · due',r.m,money(r.amt),`rcvEdit(${r.id})`,'pos')).join('')+CD(d).map(x=>Row(saleName(x)+' · condition','after charge '+money(x.ch)+' · '+x.cm,money(x.co-x.ch),`sale(${x.id})`,'pos')).join('');
+ return`<h2>Browse dates</h2><div class="g2" style="grid-template-columns:auto 1fr auto"><button onclick="S.date=addDays(S.date,-1);render()" aria-label="Previous day">‹</button><input type="date" aria-label="Date" value="${d}" onchange="S.date=this.value||today();render()"><button onclick="S.date=addDays(S.date,1);render()" aria-label="Next day">›</button></div>
+<div class="card mt"><div class="g2">${K('Sales',money(a.tot),'',`detail('tot','${d}')`)}${K('Daily expenses',money(a.ed-hsd('d',ED(d))),'neg',`detail('exp','${d}')`)}${K('Paid from B/F',money(a.eb-hsd('b',ED(d))),'neg',`detail('exp','${d}')`)}${K('Daily cash',money(a.dc),'',`detail('cash','${d}')`)}</div><p class="muted">${D.cl[d]?'Day closed and locked. Reopen it to make changes.':'Day open.'}</p></div>
+<div class="tabs">${tabs.map(x=>`<button class="${x==t?'on':''}" onclick="S.dt='${x}';render()">${x}</button>`).join('')}</div><div class="card">${L||'<p class="muted">Nothing recorded</p>'}</div>
+<div class="g2"><button onclick="sale(0,{d:'${d}'})">Add sale</button><button onclick="exp(0,{d:'${d}'})">Add expense</button></div><div class="g2 mt"><button onclick="shareDay('${d}')">Share daily report</button><button onclick="closeDay('${d}')">${D.cl[d]?'Reopen day':'Close day'}</button></div>`},
+staff(){if(G().spin&&!staffOpen)return staffLockHTML();if(S.sid)return V.sp();return`<h2>Staff</h2><button class="p w" onclick="stf()">Add staff</button><div class="card mt">${D.st.map(s=>Row(s.nm,(s.rl||'')+' · S-'+String(s.id).padStart(3,'0'),money(s.sl),`S.sid=${s.id};render()`)).join('')||'<p class="muted">No staff yet</p>'}</div>${G().spin?'':'<p class="muted">Anyone who opens this tab can see salaries. Set a staff PIN in Reports to lock it.</p>'}`},
+sp(){const s=D.st.find(x=>x.id==S.sid);if(!s){S.sid=0;return V.staff()}
+ const m=S.mon,ex=D.e.filter(e=>e.sf==s.id&&e.d.slice(0,7)==m),g=t=>sm(ex.filter(e=>e.t==t),e=>e.amt),ab=(s.ab||{})[m]||0,dd=num(ab*s.sl/30),bal=num(s.sl-dd-g('Advance')-g('Salary'));
+ return`<button onclick="S.sid=0;render()">‹ Staff</button><h2 style="margin-top:12px">${H(s.nm)}</h2><p class="muted">${H(s.rl)} ${H(s.ph)}</p><input type="month" aria-label="Month" value="${m}" onchange="S.mon=this.value||today().slice(0,7);render()"><div class="card mt">${Row('Monthly salary','',money(s.sl))}${Row('Absence deduction',ab+' day(s) × salary ÷ 30','-'+money(dd),`absent(${s.id})`,'neg')}${Row('Advance taken','','-'+money(g('Advance')),'','neg')}${Row('Salary paid','',money(g('Salary')))}${Row('Balance to pay','',money(bal))}${Row('Bonus given','',money(g('Bonus')),'','pos')}</div>
+<div class="g2"><button class="p" onclick="exp(0,{t:'Salary',sf:${s.id}})">Pay salary</button><button onclick="exp(0,{t:'Advance',sf:${s.id}})">Add advance</button><button onclick="exp(0,{t:'Bonus',sf:${s.id}})">Add bonus</button><button onclick="exp(0,{t:'Staff expense',sf:${s.id}})">Give daily expense</button></div><button class="w mt" onclick="stf(${s.id})">Edit or delete staff</button>
+<div class="card mt"><h3>Daily expenses given (not salary)</h3>${ex.filter(e=>e.t=='Staff expense').map(e=>Row(e.d,e.n,money(e.amt),`exp(${e.id})`)).join('')||'<p class="muted">None this month</p>'}${Row('Month total','',money(g('Staff expense')))}</div>`},
+rep(){const m=S.mon,a=monthStats(m),g=G(),lb=g.lb?new Date(g.lb).toLocaleString():'never';
+ return`<h2>Monthly report</h2><input type="month" aria-label="Month" value="${m}" onchange="S.mon=this.value||today().slice(0,7);render()"><div class="card mt"><div class="g2">${K('Total sales',money(a.tot))}${K('Profit entered',money(a.pf),'pos')}${K('Daily expenses',money(a.ed-hsd('d',D.e.filter(x=>x.d.slice(0,7)==m))),'neg')}${K('Paid from B/F',money(a.eb-hsd('b',D.e.filter(x=>x.d.slice(0,7)==m))),'neg')}${K('Courier charges (deducted)',money(a.ec),'neg')}${K('Due received',money(a.dr))}${K('Condition received',money(a.cr))}${K('Returned conditions',money(a.rt))}${K('Total due left',money(sm(D.c,c=>due(c.id))),'neg')}${K('Condition pending',money(sm(D.s.filter(x=>x.cs=='sent'),x=>x.co)))}</div></div>
+<div class="card"><h3>Sales by payment</h3>${[['Cash',a.ca],['Bank',a.bn],['bKash',a.bk],['Nagad',a.ng],['Rocket',a.rk],['Condition',a.co],['Due',a.du]].filter(r=>r[1]||!['Nagad','Rocket'].includes(r[0])).map(r=>Row(r[0],'',money(r[1]))).join('')}</div>
+<button class="p w" onclick="shareMonth('${m}')">Share report as image</button>
+<div class="card mt"><h3>Backup</h3><p class="muted">Data lives on this phone. Last backup: ${H(lb)}. Save the backup file to Google Drive or WhatsApp from the share menu.</p><div class="g2"><button class="p" onclick="backup()">Back up now</button><label class="btn" style="margin:0;color:var(--t);font-size:15px">Restore<input type="file" accept=".json" hidden onchange="restoreFile(this)"></label></div>${localStorage.sm_prev?'<button class="w mt" onclick="undoRestore()">Undo last restore</button>':''}
+<h3 class="mt" style="margin-top:14px">App PIN</h3>${g.pin?`<div class="g2"><button onclick="changePin()">Change PIN</button><button onclick="clearPin()">Remove PIN</button></div>`:`<button class="w" onclick="setPin()">Set PIN</button>`}
+<h3 class="mt" style="margin-top:14px">Staff section PIN</h3>${g.spin?`<div class="g2"><button onclick="changeSPin()">Change staff PIN</button><button onclick="clearSPin()">Remove staff PIN</button></div>`:`<button class="w" onclick="setSPin()">Set staff PIN</button>`}<p class="muted">The staff PIN locks the Staff section and hides salary, advance and bonus amounts elsewhere. A forgotten PIN cannot be recovered: clear the browser data and restore a backup.</p></div>`},
+bf(){const L=[...Object.keys(D.cl).map(d=>({d,t:'Closed day, cash left',v:dayCash(d),o:`S.date='${d}';go('dates')`})),...D.e.filter(e=>e.f=='b').map(e=>hidSal(e)?{d:e.d,t:'Staff payment (locked)',v:-e.amt,o:'',m:1}:{d:e.d,t:e.t+(e.n?' · '+e.n:''),v:-e.amt,o:`exp(${e.id})`}),...D.a.map(a=>({d:a.d,t:a.n||'Manual entry',v:a.amt,o:`adjEdit(${a.id})`}))].sort((a,b)=>b.d.localeCompare(a.d));if(D.b0)L.push({d:'Start',t:'Opening balance',v:D.b0,o:'opn()'});
+ return`<h2>B/F cash</h2><div class="card">${K('Balance',money(bfBal()))}</div><div class="g2"><button class="p" onclick="adj(1)">Add cash</button><button onclick="adj(-1)">Take cash out</button></div><div class="g2 mt"><button onclick="opn()">Opening balance (${money(D.b0)})</button><button onclick="fixBal()">Correct balance</button></div><div class="card mt"><h3>History</h3>${L.map(x=>Row(x.d,x.t,x.m?'••••':(x.v>0?'+':'')+money(x.v),x.o,x.v>0?'pos':'neg')).join('')||'<p class="muted">No entries</p>'}<p class="muted">Tap an entry to edit or delete it.</p></div>`}};
+const adj=s=>form(s>0?'Add cash to B/F':'Take cash out',[{k:'d',l:'Date',t:'date',v:today()},{k:'am',l:'Amount',t:'number'},{k:'n',l:'Note'}],v=>{if(num(v.am)<=0){say('Enter an amount');return false}D.a.push({id:++D.n.i,d:v.d,amt:s*num(v.am),n:v.n})});
+function adjEdit(id){const a=D.a.find(x=>x.id==id);
+  form('Edit B/F entry',[{k:'d',l:'Date',t:'date',v:a.d},{k:'dir',l:'Type',o:[['1','Cash added'],['-1','Cash taken out']],v:a.amt<0?'-1':'1'},{k:'am',l:'Amount',t:'number',v:Math.abs(a.amt)},{k:'n',l:'Note',v:a.n||''}],
+   v=>{if(num(v.am)<=0){say('Enter an amount');return false}a.d=v.d;a.amt=(+v.dir)*num(v.am);a.n=v.n},()=>{D.a=D.a.filter(x=>x.id!=id)})}
+const fixBal=()=>form('Correct balance',[{h:'Enter the cash you actually have in B/F now. The difference is saved as an adjustment you can edit later. Current: '+money(bfBal())},{k:'am',l:'Actual balance',t:'number',v:bfBal()}],v=>{const diff=num(num(v.am)-bfBal());if(!diff)return false;D.a.push({id:++D.n.i,d:today(),amt:diff,n:'Balance correction'})});
+const opn=()=>form('Opening B/F',[{k:'am',l:'Amount you already have',t:'number',v:D.b0}],v=>{D.b0=num(v.am)});
+const TABS=[['home','🏠','Home'],['cust','👥','Customers'],['dues','💰','Dues'],['staff','🧑‍💼','Staff'],['rep','📊','Reports'],['bf','🏦','B/F']];
+function render(){$('#v').innerHTML=V[S.tab]();$('#n').innerHTML=TABS.map(t=>`<button class="${S.tab==t[0]?'on':''}" onclick="go('${t[0]}')" ${S.tab==t[0]?'aria-current="page"':''}><span aria-hidden="true">${t[1]}</span>${t[2]}</button>`).join('')}
+render();if(G().pin)lock();
+if(mergedN)setTimeout(()=>say('Merged '+mergedN+' duplicate customer(s) that had the same phone number.'),400);
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
